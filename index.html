@@ -1,0 +1,223 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Al Shams - Event Check-in</title>
+
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+      margin: 0;
+      padding: 20px;
+      color: #17365d;
+      text-align: center;
+    }
+
+    .card {
+      max-width: 500px;
+      margin: 25px auto;
+      padding: 25px;
+      background: white;
+      border-radius: 18px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.08);
+    }
+
+    h1 {
+      font-size: 25px;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #777;
+      line-height: 1.6;
+      margin-bottom: 25px;
+    }
+
+    #reader {
+      width: 100%;
+      margin: 20px auto;
+    }
+
+    button {
+      background: #17365d;
+      color: white;
+      border: none;
+      padding: 16px;
+      width: 100%;
+      border-radius: 9px;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .6;
+    }
+
+    #message {
+      padding: 15px;
+      margin-top: 18px;
+      border-radius: 9px;
+      display: none;
+      line-height: 1.5;
+    }
+
+    .error {
+      display: block !important;
+      background: #fde8e8;
+      color: #a32121;
+    }
+
+    .info {
+      display: block !important;
+      background: #e8f1fb;
+      color: #17365d;
+    }
+
+    .footer {
+      color: #888;
+      font-size: 12px;
+      margin-top: 25px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="card">
+
+    <h1>AL SHAMS ELECTRONICS</h1>
+
+    <div class="subtitle">
+      ICPD DISTRIBUTORS SEMINAR<br>
+      ATTENDANCE CHECK-IN
+    </div>
+
+    <button id="startButton" onclick="startScanner()">
+      START SCANNER
+    </button>
+
+    <div id="reader"></div>
+
+    <div id="message"></div>
+
+    <div class="footer">
+      Scan the attendee's personal entry QR code.
+      <br><br>
+      Al Shams Electronics
+    </div>
+
+  </div>
+
+  <script>
+
+    const API_URL =
+      "https://script.google.com/macros/s/AKfycbwma5TJRBMUF-ieR-suh_RRMTrOVe4TBsuYX3sVk9Gg11s7e2KIBxDIYXBeyi-aiTEI/exec";
+
+    let scanner = null;
+    let scanning = false;
+    let processing = false;
+
+    function showMessage(type, message) {
+      const box = document.getElementById("message");
+      box.className = type;
+      box.textContent = message;
+      box.style.display = "block";
+    }
+
+    async function startScanner() {
+
+      if (scanning || processing) return;
+
+      const button = document.getElementById("startButton");
+
+      button.disabled = true;
+      button.textContent = "STARTING CAMERA...";
+
+      try {
+
+        if (typeof Html5Qrcode === "undefined") {
+          throw new Error("QR scanner library could not load. Check your internet connection.");
+        }
+
+        scanner = new Html5Qrcode("reader");
+
+        await scanner.start(
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            qrbox: { width: 250, height: 250 }
+          },
+          onScanSuccess
+        );
+
+        scanning = true;
+        button.style.display = "none";
+
+        document.getElementById("message").style.display = "none";
+
+      } catch (error) {
+
+        scanning = false;
+        button.disabled = false;
+        button.textContent = "TRY AGAIN";
+
+        showMessage(
+          "error",
+          "Camera could not start: " + error.message +
+          ". Allow camera access and try again."
+        );
+
+      }
+    }
+
+    async function onScanSuccess(decodedText) {
+
+      if (processing) return;
+
+      processing = true;
+
+      try {
+
+        await scanner.stop();
+
+      } catch (error) {}
+
+      scanning = false;
+
+      const token = String(decodedText || "").trim();
+
+      if (!token) {
+        showMessage("error", "QR code is empty.");
+        processing = false;
+        return;
+      }
+
+      showMessage(
+        "info",
+        "QR scanned. Verifying ticket and recording attendance..."
+      );
+
+      // Open the verification result through normal browser navigation.
+      // This avoids cross-origin JavaScript restrictions.
+      const verificationURL =
+        API_URL + "?token=" + encodeURIComponent(token);
+
+      window.location.href = verificationURL;
+
+    }
+
+  </script>
+
+</body>
+</html>
